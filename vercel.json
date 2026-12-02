@@ -205,10 +205,6 @@
       "destination": "/api/seo?path=/mba/:slug"
     },
     {
-      "source": "/logos/:id",
-      "destination": "/api/catalog?logo=:id"
-    },
-    {
       "source": "/especializaciones",
       "destination": "/api/seo?path=/especializaciones"
     },

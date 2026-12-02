@@ -44,8 +44,6 @@
  *   POST /api/admin?action=import-update { id, data?, institution_id? } → { draft }
  *   POST /api/admin?action=import-retry | import-discard { id }      → { ok }
  *   POST /api/admin?action=import-publish { ids, status? }          → publica los borradores como programas → { version, published, skipped }
- *   GET  /api/admin?action=logos                                    → estado de los logos de instituciones
- *   POST /api/admin?action=logos-run { ids?, force? }               → busca logos en los sitios oficiales y los publica
  *   GET  /api/admin?action=discovery                                → descubrimiento: configuración, fuentes, instituciones sugeridas
  *   POST /api/admin?action=discovery-settings { frequency?, max_per_source?, auto_publish?, search_institutions?, auto_approve? }
  *   POST /api/admin?action=discovery-run { ids? }                    → busca programas nuevos en las fuentes, los lee y publica los completos
@@ -72,7 +70,6 @@ import { legacyBlobSources } from './_lib/legacyBlob.js';
 import { demandReport } from './_lib/demand.js';
 import { adminSummary, enqueueLinks, listDrafts, processQueue, publishDrafts, PublishError, setDraftStatus, updateDraft } from './_lib/programImport.js';
 import { runSyllabusBatch, syllabusOverview } from './_lib/syllabusEnrich.js';
-import { logosOverview, runLogoBatch } from './_lib/institutionLogos.js';
 import { addSource, autoPublish, discoveryOverview, runDiscovery, saveDiscoverySettings, searchInstitutions, setSourceStatus, type DiscoverySettings } from './_lib/programDiscovery.js';
 import { applyAllUpdates, applyUpdate, checkOne, discardUpdate, refreshOverview, runRefresh, saveSettings, UpdateNotPendingError, type RefreshSettings } from './_lib/programRefresh.js';
 
@@ -198,11 +195,6 @@ async function handlePost(request: Request): Promise<Response> {
       throw err;
     }
   }
-  if (act === 'logos-run') {
-    const body = await readJson<{ ids?: string[]; force?: boolean }>(request);
-    const ids = Array.isArray(body?.ids) ? body.ids.map(String) : undefined;
-    return json(200, { summary: await runLogoBatch({ ids, force: body?.force === true, timeBudgetMs: 240_000 }) });
-  }
   if (act === 'discovery-settings') {
     const body = await readJson<Partial<DiscoverySettings>>(request);
     return json(200, { settings: await saveDiscoverySettings(body ?? {}) });
@@ -308,7 +300,6 @@ async function handleGet(request: Request): Promise<Response> {
   if (act === 'syllabus') return json(200, await syllabusOverview());
   if (act === 'import') return json(200, await listDrafts());
   if (act === 'discovery') return json(200, await discoveryOverview());
-  if (act === 'logos') return json(200, { logos: await logosOverview() });
   if (act === 'summary') return json(200, await adminSummary());
   if (act === 'demand') return json(200, await demandReport({ days: Number(params.get('days')) || 30, channel: params.get('channel'), country: params.get('country'), category: params.get('category') }));
   if (act === 'reviews') return json(200, { reviews: await listAllReviews() });
@@ -356,7 +347,7 @@ async function handlePut(request: Request): Promise<Response> {
 }
 
 /** Acciones que pueden tardar varios minutos (leen muchas páginas). */
-const LONG = new Set(['refresh-run', 'syllabus-run', 'refresh-apply-all', 'db-import', 'refresh-check', 'import-process', 'discovery-run', 'discovery-search', 'logos-run']);
+const LONG = new Set(['refresh-run', 'syllabus-run', 'refresh-apply-all', 'db-import', 'refresh-check', 'import-process', 'discovery-run', 'discovery-search']);
 
 /**
  * Límite por acción: si algo se queda colgado (p. ej. una conexión a la base) se responde un error claro

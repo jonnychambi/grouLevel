@@ -6,11 +6,7 @@ import type { Institution } from '../../types';
  */
 export function InstitutionLogo({ institution, size = 40, className = '' }: { institution: Institution; size?: number; className?: string }) {
   if (institution.logo) {
-    // Fondo blanco y margen interno: los logos se diseñan para fondo claro y no deben tocar el borde.
-    return (
-      <img src={institution.logo} alt={`Logo de ${institution.name}`} width={size} height={size} loading="lazy" decoding="async"
-        className={`shrink-0 rounded-xl border border-line bg-[#fff] object-contain ${className}`} style={{ width: size, height: size, padding: Math.max(2, Math.round(size * 0.1)) }} />
-    );
+    return <img src={institution.logo} alt={`Logo de ${institution.name}`} width={size} height={size} loading="lazy" decoding="async" className={`rounded-xl bg-[#fff] object-contain ${className}`} />;
   }
   const letters = institution.short_name.replace(/[^A-Za-zÁÉÍÓÚÑ ]/g, '').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || institution.short_name.slice(0, 2);
   const text = institution.short_name.length <= 3 ? institution.short_name : letters.length === 1 ? institution.short_name.slice(0, 2) : letters;
