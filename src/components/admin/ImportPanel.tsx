@@ -119,7 +119,7 @@ export function ImportPanel({ catalog, saving, onImport }: Props) {
 
   const count = { nuevos: plan?.newCourses.length ?? 0, actualizaciones: plan?.updates.length ?? 0, descartados: plan?.skipped.length ?? 0, protegidos: plan?.protectedManual.length ?? 0, instituciones: plan?.newInstitutions.length ?? 0 };
   const selectedTotal = newIds.size + updateIds.size;
-  const chk = 'h-4 w-4 accent-[#00E7FF]';
+  const chk = 'h-4 w-4 accent-[#2457E8]';
 
   return (
     <div className="space-y-6">
@@ -164,7 +164,7 @@ export function ImportPanel({ catalog, saving, onImport }: Props) {
           <div role="radiogroup" aria-label="Modo de importación" className="space-y-2">
             {([['nuevos-y-actualizar', 'Agregar nuevos y actualizar existentes', 'Los existentes se reconocen por su URL. Las celdas vacías no borran datos.'], ['nuevos', 'Solo agregar programas nuevos', 'Los que ya existen no se tocan.']] as [ImportMode, string, string][]).map(([v, l, h]) => (
               <label key={v} className="flex cursor-pointer gap-2.5">
-                <input type="radio" name="mode" checked={opts.mode === v} onChange={() => setOpts({ ...opts, mode: v })} className="mt-1 accent-[#00E7FF]" />
+                <input type="radio" name="mode" checked={opts.mode === v} onChange={() => setOpts({ ...opts, mode: v })} className="mt-1 accent-[#2457E8]" />
                 <span><span className="text-white">{l}</span><span className="block text-xs text-muted">{h}</span></span>
               </label>
             ))}

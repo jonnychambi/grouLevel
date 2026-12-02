@@ -501,7 +501,7 @@ function CourseList({ catalog, onEdit, onNew, onDuplicate, onBulkStatus, saving 
         <table className="w-full min-w-[900px] text-left text-sm">
           <thead className="bg-midnight text-xs uppercase tracking-[0.08em] text-muted">
             <tr>
-              <th className="w-10 p-3"><input type="checkbox" aria-label="Seleccionar página" checked={allVisibleSelected} onChange={() => setSelected((s) => { const n = new Set(s); visible.forEach((c) => (allVisibleSelected ? n.delete(c.id) : n.add(c.id))); return n; })} className="h-4 w-4 accent-[#00E7FF]" /></th>
+              <th className="w-10 p-3"><input type="checkbox" aria-label="Seleccionar página" checked={allVisibleSelected} onChange={() => setSelected((s) => { const n = new Set(s); visible.forEach((c) => (allVisibleSelected ? n.delete(c.id) : n.add(c.id))); return n; })} className="h-4 w-4 accent-[#2457E8]" /></th>
               <th className="p-3 font-medium">Programa</th>
               <th className="p-3 font-medium">Tipo</th>
               <th className="p-3 font-medium">Precio</th>
@@ -519,7 +519,7 @@ function CourseList({ catalog, onEdit, onNew, onDuplicate, onBulkStatus, saving 
               const pct = Math.round(completeness(c) * 100);
               return (
                 <tr key={c.id} className="border-t border-line align-middle hover:bg-midnight/60">
-                  <td className="p-3"><input type="checkbox" aria-label={`Seleccionar ${c.name}`} checked={selected.has(c.id)} onChange={() => toggle(c.id)} className="h-4 w-4 accent-[#00E7FF]" /></td>
+                  <td className="p-3"><input type="checkbox" aria-label={`Seleccionar ${c.name}`} checked={selected.has(c.id)} onChange={() => toggle(c.id)} className="h-4 w-4 accent-[#2457E8]" /></td>
                   <td className="max-w-[340px] p-3">
                     <button onClick={() => onEdit(c)} className="flex items-center gap-2.5 text-left">
                       {i && <InstitutionLogo institution={i} size={28} />}

@@ -257,10 +257,9 @@ export default function RouteResultPage() {
 
       {/* PERFIL */}
       <header className="card relative mt-6 overflow-hidden p-6 sm:p-8">
-        <div className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-violet/20 blur-3xl" aria-hidden="true" />
         <div className="relative flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
           <div className="flex items-start gap-4">
-            <span className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-violet to-blue text-xl font-semibold text-white">{fullName ? initials(fullName) : <Icon name="user" size={26} />}</span>
+            <span className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-blue text-xl font-semibold text-[#fff]">{fullName ? initials(fullName) : <Icon name="user" size={26} />}</span>
             <div className="min-w-0">
               <h1 className="text-3xl text-white sm:text-4xl">{fullName || 'Tu diagnóstico'}</h1>
               <p className="mt-1 text-gray">{[x.headline ?? x.current_role, x.current_company].filter(Boolean).join(' · ') || 'Perfil profesional'}</p>

@@ -1,33 +1,23 @@
-import { useId } from 'react';
-
 /**
- * Logo Groulevel: G propietaria (arco 315° Intelligent Revenue Loop + tres puntos
- * Signal → Processing → Growth) + "roulevel" en Geist Semibold, tracking −4%.
+ * Firma Groulevel (Brandbook v1.0): isotipo de tres niveles ascendentes (aprendizaje, decisión y evolución)
+ * + wordmark "groulevel" en minúsculas, Lato Heavy. Las barras usan --color-logo: azul eléctrico sobre fondos
+ * claros y lima sobre Midnight (.theme-dark). Área de seguridad: el ancho de una barra.
  */
 export function GMark({ size = 24, className = '' }: { size?: number; className?: string }) {
-  const id = useId().replace(/:/g, '');
   return (
-    <svg width={size} height={size} viewBox="0 0 48 48" className={className} aria-hidden="true" focusable="false">
-      <defs>
-        <linearGradient id={`g-${id}`} x1="30" y1="4" x2="40" y2="44" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#7657FF" />
-          <stop offset=".55" stopColor="#246BFE" />
-          <stop offset="1" stopColor="#00E7FF" />
-        </linearGradient>
-      </defs>
-      <path d="M36.02 11.98 A17 17 0 1 0 41 24" fill="none" stroke={`url(#g-${id})`} strokeWidth="6.2" />
-      <circle cx="23.5" cy="24" r="1.9" fill="#7657FF" />
-      <circle cx="31" cy="24" r="2.7" fill="#246BFE" />
-      <circle cx="41" cy="24" r="4.1" fill="#00E7FF" />
+    <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true" focusable="false">
+      <rect x="1" y="14" width="5.5" height="9" fill="var(--color-logo)" />
+      <rect x="9.25" y="8" width="5.5" height="15" fill="var(--color-logo)" />
+      <rect x="17.5" y="1" width="5.5" height="22" fill="var(--color-logo)" />
     </svg>
   );
 }
 
 export function Logo({ size = 22, className = '' }: { size?: number; className?: string }) {
   return (
-    <span className={`inline-flex items-center font-semibold leading-none text-white ${className}`} style={{ fontSize: size, letterSpacing: '-0.04em' }}>
-      <GMark size={Math.round(size * 0.98)} className="mr-[0.02em] translate-y-[0.01em]" />
-      roulevel
+    <span className={`inline-flex items-end gap-[0.3em] font-black leading-none text-white ${className}`} style={{ fontSize: size, letterSpacing: '-0.01em' }}>
+      <GMark size={Math.round(size * 0.95)} className="mb-[0.12em]" />
+      groulevel
     </span>
   );
 }

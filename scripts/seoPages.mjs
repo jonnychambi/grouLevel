@@ -343,7 +343,7 @@ export function renderPage(template, route, siteUrl) {
   ].join('\n    ');
   html = html.replace('</head>', `    ${extra}\n  </head>`);
   // Contenido para buscadores y para quien llega antes de que cargue la app; React lo reemplaza al montar.
-  return html.replace(/<div id="root">[\s\S]*?<\/div>\s*(?=<noscript|<script)/, `<div id="root"><main style="max-width:960px;margin:0 auto;padding:48px 16px;font-family:system-ui;color:#9DAABD;line-height:1.5">${route.body}</main></div>\n    `);
+  return html.replace(/<div id="root">[\s\S]*?<\/div>\s*(?=<noscript|<script)/, `<div id="root"><main style="max-width:960px;margin:0 auto;padding:48px 16px;font-family:system-ui;color:#3D4E67;line-height:1.5">${route.body}</main></div>\n    `);
 }
 
 export function sitemapXml(routes, siteUrl) {

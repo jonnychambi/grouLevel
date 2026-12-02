@@ -120,7 +120,7 @@ export function CourseEditor({ course, isNew, institutions, categories, takenSlu
         <NullableText title="Denominación de la institución" value={c.published_type} hint="Ej. Carrera, Taller, Ruta" onChange={(v) => set('published_type', v)} />
         <NullableText title="Subárea" value={c.subcategory} onChange={(v) => set('subcategory', v)} />
         <label className="flex items-center gap-2 self-end text-sm text-gray">
-          <input type="checkbox" checked={c.featured} onChange={(e) => set('featured', e.target.checked)} className="h-4 w-4 accent-[#7657FF]" />
+          <input type="checkbox" checked={c.featured} onChange={(e) => set('featured', e.target.checked)} className="h-4 w-4 accent-[#2457E8]" />
           Destacado (listing patrocinado)
         </label>
       </Fieldset>

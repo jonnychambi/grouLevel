@@ -15,27 +15,13 @@ import { siteOrganizationSchema, websiteSchema } from '../utils/schema';
 import { PROGRAM_TYPE_LABELS } from '../utils/labels';
 import type { ProgramType } from '../types';
 
-/** Decoración "Growth Signals": ruido → señales → patrón → crecimiento (SVG estático, sin JS). */
+/** Gráfica de marca: tres niveles ascendentes (aprendizaje, decisión y evolución). SVG estático. */
 function GrowthSignals() {
-  const dots = useMemo(() => {
-    const out: { x: number; y: number; r: number; c: string; o: number }[] = [];
-    let seed = 7;
-    const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-    for (let i = 0; i < 120; i++) {
-      const t = i / 120;
-      const x = 40 + t * 520 + (rnd() - 0.5) * (1 - t) * 160;
-      const curve = 330 - Math.pow(t, 1.6) * 280;
-      const y = curve + (rnd() - 0.5) * (1 - t) * 220;
-      const c = t < 0.4 ? '#7657FF' : t < 0.75 ? '#246BFE' : '#00E7FF';
-      out.push({ x, y, r: 0.8 + t * 2.6, c, o: 0.25 + t * 0.7 });
-    }
-    return out;
-  }, []);
   return (
-    <svg viewBox="0 0 600 380" className="pointer-events-none absolute -right-24 top-6 hidden h-[420px] w-[680px] opacity-70 md:block" aria-hidden="true">
-      {dots.map((d, i) => <circle key={i} cx={d.x} cy={d.y} r={d.r} fill={d.c} opacity={d.o} />)}
-      <circle cx="562" cy="48" r="9" fill="#00E7FF" />
-      <circle cx="562" cy="48" r="22" fill="none" stroke="#00E7FF" strokeOpacity=".3" />
+    <svg viewBox="0 0 300 260" className="pointer-events-none absolute right-10 top-1/2 hidden h-[300px] w-[346px] -translate-y-1/2 xl:block" aria-hidden="true">
+      <rect x="20" y="150" width="62" height="110" fill="var(--color-logo)" />
+      <rect x="119" y="85" width="62" height="175" fill="var(--color-logo)" />
+      <rect x="218" y="0" width="62" height="260" fill="var(--color-lime)" />
     </svg>
   );
 }
@@ -89,7 +75,7 @@ export default function HomePage() {
     <>
       {/* HERO */}
       <section className="relative overflow-hidden border-b border-line">
-        <div className="absolute inset-0 bg-[radial-gradient(80%_70%_at_75%_30%,#0d1838_0%,#050816_70%)]" aria-hidden="true" />
+        <div className="absolute inset-0 bg-midnight" aria-hidden="true" />
         <GrowthSignals />
         <div className="container-page relative pb-16 pt-14 sm:pb-24 sm:pt-24">
           <span className="eyebrow">Comparador de formación profesional</span>
@@ -155,8 +141,8 @@ export default function HomePage() {
 
       {/* GROULEVEL REWARDS (campaña) */}
       <section className="container-page pb-8" aria-labelledby="rewards-title">
-        <Link to="/rewards" className="card group flex flex-col gap-4 border-pos/30 bg-[linear-gradient(120deg,rgba(34,197,94,.10),rgba(118,87,255,.10))] p-6 transition-colors hover:border-pos/60 sm:flex-row sm:items-center sm:p-8">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-violet to-blue text-white"><Icon name="star" size={22} /></span>
+        <Link to="/rewards" className="card group flex flex-col gap-4 border-line bg-navy p-6 transition-colors hover:border-pos/60 sm:flex-row sm:items-center sm:p-8">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-blue text-[#fff]"><Icon name="star" size={22} /></span>
           <span className="min-w-0 flex-1">
             <span className="label-mono text-pos">Groulevel Rewards</span>
             <span id="rewards-title" className="mt-1 block text-2xl font-semibold text-white">¿Estudiaste en una universidad o instituto? Tu reseña vale S/ 100.</span>
@@ -222,8 +208,7 @@ export default function HomePage() {
 
       {/* MI RUTA */}
       <section className="container-page py-12" aria-labelledby="route-title">
-        <div className="card relative overflow-hidden p-6 sm:p-10">
-          <div className="pointer-events-none absolute -right-20 -top-28 h-72 w-72 rounded-full bg-violet/25 blur-3xl" aria-hidden="true" />
+        <div className="card theme-dark relative overflow-hidden border-transparent p-6 sm:p-10">
           <div className="relative grid gap-8 lg:grid-cols-[1.2fr_1fr] lg:items-center">
             <div>
               <p className="eyebrow">Nuevo · Diagnóstico de perfil</p>
@@ -329,7 +314,7 @@ export default function HomePage() {
 
       {/* B2B */}
       <section className="container-page pt-16">
-        <div className="relative overflow-hidden rounded-[var(--radius-card)] border border-violet/30 bg-[linear-gradient(135deg,rgba(118,87,255,.16),rgba(36,107,254,.08)_50%,rgba(0,231,255,.06))] p-8 sm:p-12">
+        <div className="relative overflow-hidden rounded-[var(--radius-card)] theme-dark border border-line bg-navy p-8 sm:p-12">
           <span className="label-mono text-violet-soft">Para instituciones</span>
           <h2 className="mt-3 max-w-2xl text-3xl text-white sm:text-4xl">Conecta tus programas con profesionales que están buscando dónde estudiar.</h2>
           <p className="mt-3 max-w-xl text-gray">Leads calificados con Signal Score™, visibilidad destacada y métricas de interés por programa.</p>

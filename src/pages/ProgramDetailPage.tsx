@@ -171,7 +171,7 @@ export default function ProgramDetailPage() {
   return (
     <article className="pb-24 lg:pb-8">
       {/* HERO */}
-      <header className="border-b border-line bg-[radial-gradient(70%_80%_at_80%_0%,#0d1838_0%,#050816_70%)]">
+      <header className="border-b border-line bg-midnight">
         <div className="container-page pb-10 pt-8">
           <Breadcrumbs items={crumbs} />
           <div className="mt-8 grid gap-10 lg:grid-cols-[1fr_360px]">

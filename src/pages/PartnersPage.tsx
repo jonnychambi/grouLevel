@@ -61,7 +61,7 @@ export default function PartnersPage() {
 
   return (
     <>
-      <section className="border-b border-line bg-[radial-gradient(70%_80%_at_80%_0%,#120f3a_0%,#050816_70%)]">
+      <section className="border-b border-line bg-midnight">
         <div className="container-page pb-16 pt-8 sm:pb-24">
           <Breadcrumbs items={[{ label: 'Inicio', to: '/' }, { label: 'Instituciones', to: '/instituciones' }, { label: 'Para instituciones' }]} />
           <span className="eyebrow mt-10">Groulevel para instituciones</span>

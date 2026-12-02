@@ -14,7 +14,7 @@ const EXPLORE = [
 
 export function Footer() {
   return (
-    <footer className="mt-24 border-t border-line bg-navy">
+    <footer className="theme-dark mt-24 border-t border-line bg-navy">
       <div className="container-page grid gap-10 py-14 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
           <Logo size={22} />

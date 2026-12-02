@@ -137,8 +137,7 @@ export function LinkCards({ title, items }: { title: string; items: { to: string
 /** Llamado al analizador de perfil (con objetivo precargado si aplica). */
 export function AnalyzerCta({ title = 'Descubre qué te falta para alcanzar tu objetivo', text = 'Analiza tu perfil gratis: identificamos tus habilidades, la brecha con el rol que buscas y una ruta de formación con programas que puedes comparar.', objective, label = 'Analiza tu perfil gratis' }: { title?: string; text?: string; objective?: string; label?: string }) {
   return (
-    <section className="card relative mt-14 overflow-hidden p-6 sm:p-8">
-      <div className="pointer-events-none absolute -right-20 -top-28 h-64 w-64 rounded-full bg-violet/25 blur-3xl" aria-hidden="true" />
+    <section className="card theme-dark relative mt-14 overflow-hidden border-transparent p-6 sm:p-8">
       <div className="relative">
         <h2 className="text-2xl text-white sm:text-3xl">{title}</h2>
         <p className="mt-2 max-w-2xl text-gray">{text}</p>

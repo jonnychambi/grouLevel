@@ -43,7 +43,7 @@ export default function RewardsPage() {
     <div className="pb-16">
       {/* HERO */}
       <section className="relative overflow-hidden border-b border-line">
-        <div className="absolute inset-0 bg-[radial-gradient(70%_80%_at_85%_10%,#1a1450_0%,#050816_70%)]" aria-hidden="true" />
+        <div className="absolute inset-0 bg-midnight" aria-hidden="true" />
         <div className="container-page relative pb-14 pt-8 sm:pb-20">
           <Breadcrumbs items={[{ label: 'Inicio', to: '/' }, { label: 'Groulevel Rewards' }]} />
           {ref && (
@@ -133,7 +133,7 @@ export default function RewardsPage() {
 
       {/* CTA FINAL */}
       <section className="container-page pt-16">
-        <div className="relative overflow-hidden rounded-[var(--radius-card)] border border-violet/30 bg-[linear-gradient(135deg,rgba(118,87,255,.18),rgba(36,107,254,.08)_55%,rgba(0,231,255,.06))] p-8 sm:p-12">
+        <div className="relative overflow-hidden rounded-[var(--radius-card)] theme-dark border border-line bg-navy p-8 sm:p-12">
           <h2 className="max-w-2xl text-3xl text-white sm:text-4xl">Ayuda a otros a elegir mejor. Gana S/ {REWARDS.review} por hacerlo.</h2>
           <p className="mt-3 max-w-xl text-gray">Toma pocos minutos. Tu opinión ayuda a otros profesionales a comparar instituciones con información real.</p>
           <div className="mt-7 flex flex-wrap gap-3">
@@ -155,7 +155,7 @@ function RewardCards() {
     <div className="grid gap-3">
       {cards.map((c) => (
         <div key={c.title} className="card flex items-center gap-5 p-5">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-violet to-blue text-white"><Icon name={c.icon} size={22} /></span>
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-blue text-[#fff]"><Icon name={c.icon} size={22} /></span>
           <div className="min-w-0">
             <p className="tnum text-3xl font-semibold tracking-tight text-white">+ S/ {c.amount}</p>
             <p className="font-medium text-white">{c.title}</p>

@@ -16,7 +16,7 @@ export function PageFallback() {
   return (
     <div className="container-page py-24" role="status" aria-live="polite">
       <div className="mx-auto h-1 w-40 overflow-hidden rounded-full bg-raise">
-        <div className="h-full w-1/3 animate-[shimmer_1s_infinite] rounded-full bg-gradient-to-r from-violet via-blue to-cyan" />
+        <div className="h-full w-1/3 animate-[shimmer_1s_infinite] rounded-full bg-blue" />
       </div>
       <span className="sr-only">Cargando…</span>
     </div>
