@@ -89,6 +89,7 @@ export function organizationSchema(i: Institution, reviews: PublicReview[] = [])
     '@type': 'EducationalOrganization',
     name: i.name,
     url: i.website,
+    ...(i.logo ? { logo: /^https?:\/\//.test(i.logo) ? i.logo : abs(i.logo) } : {}),
     address: { '@type': 'PostalAddress', addressLocality: i.city, addressCountry: i.country },
     foundingDate: String(i.founded),
     description: i.description

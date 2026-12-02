@@ -17,7 +17,7 @@ import { Logo } from '../components/ui/Logo';
 import { useSeo } from '../hooks/useSeo';
 import {
   AdminApiError, fetchCatalog, fetchSummary, type AdminSummary, fetchVersions, getSession, loadBundledCatalog, login, logout, restoreVersion, saveCatalog,
-  type AdminCatalog, type VersionInfo
+  type AdminCatalog, type VersionInfo, fetchLogos, runLogos, type LogoStatus
 } from '../services/adminApi';
 import type { Course, CourseStatus, Institution } from '../types';
 import { completeness } from '../utils/completeness';
@@ -352,7 +352,8 @@ export default function AdminPage() {
         ) : tab === 'importar' ? (
           <ImportPanel catalog={catalog} saving={saving} onImport={(next, note, message) => persist(next, note, message)} />
         ) : tab === 'instituciones' ? (
-          <InstitutionList institutions={catalog.institutions} counts={counts} onEdit={(institution) => setEditing({ kind: 'institution', institution, isNew: false })} onNew={() => setEditing({ kind: 'institution', institution: emptyInstitution(), isNew: true })} />
+          <InstitutionList institutions={catalog.institutions} counts={counts} onEdit={(institution) => setEditing({ kind: 'institution', institution, isNew: false })} onNew={() => setEditing({ kind: 'institution', institution: emptyInstitution(), isNew: true })}
+            onError={handleError} onNotice={(text) => setNotice({ tone: 'ok', text })} onChanged={refreshCatalog} />
         ) : (
           <VersionsPanel
             current={version}
@@ -569,29 +570,69 @@ function CourseList({ catalog, onEdit, onNew, onDuplicate, onBulkStatus, saving 
 
 /* ----------------------------------------------------------- Instituciones */
 
-function InstitutionList({ institutions, counts, onEdit, onNew }: { institutions: Institution[]; counts: Map<string, number>; onEdit: (i: Institution) => void; onNew: () => void }) {
+function InstitutionList({ institutions, counts, onEdit, onNew, onError, onNotice, onChanged }: {
+  institutions: Institution[]; counts: Map<string, number>; onEdit: (i: Institution) => void; onNew: () => void;
+  onError: (e: unknown) => void; onNotice: (text: string) => void; onChanged: () => Promise<void> | void;
+}) {
+  const [logos, setLogos] = useState<Map<string, LogoStatus>>(new Map());
+  const [busy, setBusy] = useState(false);
+  const loadLogos = useCallback(async () => {
+    try {
+      setLogos(new Map((await fetchLogos()).logos.map((l) => [l.institution_id, l])));
+    } catch (e) {
+      onError(e);
+    }
+  }, [onError]);
+  useEffect(() => { void loadLogos(); }, [loadLogos]);
+  const withLogo = institutions.filter((i) => i.logo).length;
+  const searchLogos = async (force: boolean) => {
+    setBusy(true);
+    try {
+      let total = { found: 0, missing: 0, errors: 0 };
+      for (let round = 0; round < 5; round++) {
+        const { summary: s } = await runLogos({ force: force && round === 0 });
+        total = { found: total.found + s.found, missing: total.missing + s.missing, errors: total.errors + s.errors };
+        if (!s.remaining || !s.checked) break;
+      }
+      onNotice(`Logos: ${total.found} encontrados${total.missing ? `, ${total.missing} sin logo usable` : ''}${total.errors ? `, ${total.errors} sitios no se pudieron leer` : ''}. Los que falten puedes cargarlos a mano (Editar → Logo). Se verán en el sitio en aproximadamente 1 minuto.`);
+      await Promise.all([loadLogos(), onChanged()]);
+    } catch (e) {
+      onError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl text-white">Instituciones</h1>
-          <p className="mt-1 text-sm text-gray">{institutions.length} instituciones</p>
+          <p className="mt-1 text-sm text-gray">{institutions.length} instituciones · {withLogo} con logo</p>
         </div>
-        <button className="btn btn-accent btn-sm" onClick={onNew}><Icon name="plus" size={15} /> Nueva institución</button>
+        <div className="flex flex-wrap gap-2">
+          <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void searchLogos(false)} title="Busca el logo en el sitio oficial de las instituciones que no tienen">
+            <Icon name="globe" size={15} /> {busy ? 'Buscando logos… (hasta 4 min)' : `Buscar logos${institutions.length - withLogo ? ` (${institutions.length - withLogo})` : ''}`}
+          </button>
+          <button className="btn btn-accent btn-sm" onClick={onNew}><Icon name="plus" size={15} /> Nueva institución</button>
+        </div>
       </div>
       <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {[...institutions].sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0)).map((i) => (
-          <li key={i.id}>
-            <button onClick={() => onEdit(i)} className="card flex w-full items-center gap-3 p-4 text-left transition-colors hover:border-line-strong">
-              <InstitutionLogo institution={i} size={40} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium text-white">{i.name}</span>
-                <span className="block truncate text-xs text-muted">{i.type} · {i.country}</span>
-              </span>
-              <span className="tnum text-sm text-gray">{counts.get(i.id) ?? 0}</span>
-            </button>
-          </li>
-        ))}
+        {[...institutions].sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0)).map((i) => {
+          const l = logos.get(i.id);
+          return (
+            <li key={i.id}>
+              <button onClick={() => onEdit(i)} className="card flex w-full items-center gap-3 p-4 text-left transition-colors hover:border-line-strong">
+                <InstitutionLogo institution={i} size={40} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium text-white">{i.name}</span>
+                  <span className="block truncate text-xs text-muted">{i.type} · {i.country}</span>
+                  {!i.logo && l && l.status !== 'ok' && <span className="block truncate text-xs text-warn" title={l.error ?? ''}>Sin logo: {l.error}</span>}
+                </span>
+                <span className="tnum text-sm text-gray">{counts.get(i.id) ?? 0}</span>
+              </button>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

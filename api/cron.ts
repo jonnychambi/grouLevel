@@ -3,7 +3,8 @@
  *  1. Descubrimiento: revisa las páginas de programas de cada institución y pone en cola los programas nuevos;
  *     una vez por semana busca instituciones nuevas en la web (programDiscovery).
  *  2. Lee con IA los links en cola (programImport) y publica solos los encontrados automáticamente que estén completos.
- *  3. Revisa los links de los programas publicados y deja propuestas de cambio (programRefresh; frecuencia en /admin).
+ *  3. Busca los logos que faltan en los sitios oficiales de las instituciones (institutionLogos).
+ *  4. Revisa los links de los programas publicados y deja propuestas de cambio (programRefresh; frecuencia en /admin).
  * Vercel envía Authorization: Bearer <CRON_SECRET>. También aplica la política de conservación de documentos
  * (CV y constancias: FILE_RETENTION_DAYS, por defecto 180 días).
  */
@@ -13,6 +14,7 @@ import { runRefresh } from './_lib/programRefresh.js';
 import { processQueue } from './_lib/programImport.js';
 import { autoPublish, runDiscovery, searchDue, searchInstitutions } from './_lib/programDiscovery.js';
 import { purgeOldFiles } from './_lib/profiles.js';
+import { runLogoBatch } from './_lib/institutionLogos.js';
 
 const failed = (step: string) => (err: unknown) => {
   console.error(`${step}_failed`, err instanceof Error ? err.message : err);
@@ -29,8 +31,10 @@ export async function GET(request: Request): Promise<Response> {
   const searched = (await searchDue().catch(() => false)) ? await searchInstitutions({ timeoutMs: 60_000 }).catch(failed('search')) : null;
   const imported = await processQueue({ timeBudgetMs: 70_000, concurrency: 6 });
   const published = await autoPublish().catch(failed('autopublish'));
+  // Logos de instituciones sin logo (incluidas las nuevas del descubrimiento).
+  const logos = await runLogoBatch({ timeBudgetMs: 25_000 }).catch(failed('logos'));
   const summary = await runRefresh('cron', { timeBudgetMs: Math.max(30_000, 280_000 - (Date.now() - started)) });
-  const report = { discovered, searched, imported, published, purged };
+  const report = { discovered, searched, imported, published, logos, purged };
   console.log('refresh', JSON.stringify(summary), 'cron', JSON.stringify(report));
   return json(200, { ...summary, ...report });
 }

@@ -10,12 +10,15 @@
  *    programa, con límite por IP.
  * Cacheado en el CDN de Vercel 60 s; los cambios del administrador se ven en ~1 minuto.
  * 404 si aún no se ha publicado nada → el sitio usa el JSON incluido en el build.
+ *
+ * GET /api/catalog?logo=<id> (o /logos/<id>) — logo de una institución guardado en la base (público, cacheado).
  */
 import { json } from './_lib/http.js';
 import { isDbConfigured } from './_lib/db.js';
 import { getCurrentCatalog } from './_lib/catalogRepo.js';
 import { rateLimited } from './_lib/guard.js';
 import { toLiteCourse } from '../scripts/catalogLite.mjs';
+import { readLogo } from './_lib/institutionLogos.js';
 
 const SITE_HOSTS = /(^|\.)groulevel\.com$|\.vercel\.app$|^localhost(:\d+)?$|^127\.0\.0\.1(:\d+)?$/;
 const CACHE = 'public, max-age=0, s-maxage=60, stale-while-revalidate=600';
@@ -35,7 +38,26 @@ export function isOwnSite(request: Request): boolean {
   }
 }
 
+/** Logo guardado. Imagen pública: sin la restricción de "propia web" (lo piden también buscadores y redes). */
+async function serveLogo(id: string): Promise<Response> {
+  const logo = isDbConfigured() && /^[\w.-]{1,120}$/.test(id) ? await readLogo(id).catch(() => null) : null;
+  if (!logo) return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'public, s-maxage=3600' } });
+  return new Response(new Uint8Array(logo.bytes), {
+    status: 200,
+    headers: {
+      'Content-Type': logo.type,
+      'Cache-Control': 'public, max-age=86400, s-maxage=2592000, stale-while-revalidate=86400',
+      ETag: `"${logo.hash}"`,
+      'X-Content-Type-Options': 'nosniff',
+      // Un SVG abierto directamente no puede ejecutar nada en groulevel.com.
+      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+    }
+  });
+}
+
 export async function GET(request: Request): Promise<Response> {
+  const logoId = new URL(request.url).searchParams.get('logo');
+  if (logoId !== null) return serveLogo(logoId);
   if (!isOwnSite(request)) {
     return json(403, { error: 'forbidden', message: 'El catálogo se consulta desde www.groulevel.com.' }, { 'Cache-Control': 'no-store', Vary: VARY });
   }

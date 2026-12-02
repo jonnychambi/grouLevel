@@ -286,3 +286,9 @@ export const searchInstitutionsNow = () => call<{ result: InstitutionSearch }>('
 export const addDiscoverySource = (url: string, institution_id: string | null, name?: string) =>
   call<{ source: DiscoverySource }>('discovery-source-add', { method: 'POST', body: JSON.stringify({ url, institution_id, name }) });
 export const setDiscoverySourceStatus = (id: number, status: 'activa' | 'pausada' | 'descartada') => call<{ ok: true }>('discovery-source-status', { method: 'POST', body: JSON.stringify({ id, status }) });
+
+/* ---------------------------------------------------- Logos de instituciones */
+export interface LogoStatus { institution_id: string; status: 'ok' | 'sin_logo' | 'error'; source_url: string | null; error: string | null; updated_at: string }
+export interface LogoRunSummary { checked: number; found: number; missing: number; errors: number; remaining: number; published: boolean }
+export const fetchLogos = () => call<{ logos: LogoStatus[] }>('logos');
+export const runLogos = (opts: { ids?: string[]; force?: boolean } = {}) => call<{ summary: LogoRunSummary }>('logos-run', { method: 'POST', body: JSON.stringify(opts) });
