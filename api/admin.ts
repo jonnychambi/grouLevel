@@ -44,6 +44,10 @@
  *   POST /api/admin?action=import-update { id, data?, institution_id? } → { draft }
  *   POST /api/admin?action=import-retry | import-discard { id }      → { ok }
  *   POST /api/admin?action=import-publish { ids, status? }          → publica los borradores como programas → { version, published, skipped }
+ *   GET  /api/admin?action=blog                                     → blog: configuración, artículos, próximo tema
+ *   POST /api/admin?action=blog-settings { enabled?, every_days? }  → { settings }
+ *   POST /api/admin?action=blog-generate                            → escribe y publica el siguiente artículo ahora
+ *   POST /api/admin?action=blog-status { id, status }               → publicado | oculto
  *   GET  /api/admin?action=discovery                                → descubrimiento: configuración, fuentes, instituciones sugeridas
  *   POST /api/admin?action=discovery-settings { frequency?, max_per_source?, auto_publish?, search_institutions?, auto_approve? }
  *   POST /api/admin?action=discovery-run { ids? }                    → busca programas nuevos en las fuentes, los lee y publica los completos
@@ -70,6 +74,7 @@ import { legacyBlobSources } from './_lib/legacyBlob.js';
 import { demandReport } from './_lib/demand.js';
 import { adminSummary, enqueueLinks, listDrafts, processQueue, publishDrafts, PublishError, setDraftStatus, updateDraft } from './_lib/programImport.js';
 import { runSyllabusBatch, syllabusOverview } from './_lib/syllabusEnrich.js';
+import { blogAdminOverview, generatePost, saveBlogSettings, setPostStatus, type BlogSettings } from './_lib/blog.js';
 import { addSource, autoPublish, discoveryOverview, runDiscovery, saveDiscoverySettings, searchInstitutions, setSourceStatus, type DiscoverySettings } from './_lib/programDiscovery.js';
 import { applyAllUpdates, applyUpdate, checkOne, discardUpdate, refreshOverview, runRefresh, saveSettings, UpdateNotPendingError, type RefreshSettings } from './_lib/programRefresh.js';
 
@@ -195,6 +200,17 @@ async function handlePost(request: Request): Promise<Response> {
       throw err;
     }
   }
+  if (act === 'blog-settings') {
+    const body = await readJson<Partial<BlogSettings>>(request);
+    return json(200, { settings: await saveBlogSettings(body ?? {}) });
+  }
+  if (act === 'blog-generate') return json(200, { result: await generatePost({ force: true }) });
+  if (act === 'blog-status') {
+    const body = await readJson<{ id?: number; status?: string }>(request);
+    const status = body?.status === 'publicado' || body?.status === 'oculto' ? body.status : null;
+    if (!Number.isInteger(Number(body?.id)) || !status) return json(400, { error: 'bad_request', message: 'Datos incompletos.' });
+    return (await setPostStatus(Number(body!.id), status)) ? json(200, { ok: true }) : json(404, { error: 'not_found' });
+  }
   if (act === 'discovery-settings') {
     const body = await readJson<Partial<DiscoverySettings>>(request);
     return json(200, { settings: await saveDiscoverySettings(body ?? {}) });
@@ -300,6 +316,7 @@ async function handleGet(request: Request): Promise<Response> {
   if (act === 'syllabus') return json(200, await syllabusOverview());
   if (act === 'import') return json(200, await listDrafts());
   if (act === 'discovery') return json(200, await discoveryOverview());
+  if (act === 'blog') return json(200, await blogAdminOverview());
   if (act === 'summary') return json(200, await adminSummary());
   if (act === 'demand') return json(200, await demandReport({ days: Number(params.get('days')) || 30, channel: params.get('channel'), country: params.get('country'), category: params.get('category') }));
   if (act === 'reviews') return json(200, { reviews: await listAllReviews() });
@@ -347,7 +364,7 @@ async function handlePut(request: Request): Promise<Response> {
 }
 
 /** Acciones que pueden tardar varios minutos (leen muchas páginas). */
-const LONG = new Set(['refresh-run', 'syllabus-run', 'refresh-apply-all', 'db-import', 'refresh-check', 'import-process', 'discovery-run', 'discovery-search']);
+const LONG = new Set(['refresh-run', 'syllabus-run', 'refresh-apply-all', 'db-import', 'refresh-check', 'import-process', 'discovery-run', 'discovery-search', 'blog-generate']);
 
 /**
  * Límite por acción: si algo se queda colgado (p. ej. una conexión a la base) se responde un error claro

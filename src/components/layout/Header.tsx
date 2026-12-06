@@ -11,7 +11,8 @@ const NAV = [
   { to: '/programas', label: 'Explorar programas' },
   { to: '/carreras', label: 'Carreras' },
   { to: '/comparar', label: 'Comparar', end: true },
-  { to: '/instituciones', label: 'Instituciones', end: true }
+  { to: '/instituciones', label: 'Instituciones', end: true },
+  { to: '/blog', label: 'Blog' }
 ];
 
 export function Header() {

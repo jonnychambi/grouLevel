@@ -11,6 +11,8 @@ import { getSql, isDbConfigured, resetSql } from './_lib/db.js';
 import { getCurrentCatalog } from './_lib/catalogRepo.js';
 import { buildRoutes, isCatalogPath, renderPage, sitemapXml, staticRoutes, type ReviewsData, type SeoRoute } from '../scripts/seoPages.mjs';
 import { publicSummary, toPublic } from './_lib/reviews.js';
+import { listPublished } from './_lib/blog.js';
+import { buildBlogRoutes } from '../scripts/blogPages.mjs';
 
 const SITE_URL = (process.env.VITE_SITE_URL ?? 'https://www.groulevel.com').replace(/\/$/, '');
 const CACHE = 'public, max-age=0, s-maxage=600, stale-while-revalidate=86400';
@@ -96,6 +98,9 @@ async function buildAll(): Promise<Routes> {
   };
   const t = Date.now();
   const list = buildRoutes(current.data, { siteUrl: SITE_URL, ratings, reviews });
+  // Blog (si la tabla aún no existe o falla, el resto de las páginas sigue funcionando).
+  const posts = await step('blog', () => listPublished(sql)).catch(() => []);
+  list.push(...buildBlogRoutes(posts, { siteUrl: SITE_URL, courses: current.data.courses, institutions: current.data.institutions }));
   if (Date.now() - t > 1000) console.warn(`seo: buildRoutes tardó ${Date.now() - t} ms`);
   return { list, byPath: new Map(list.map((r) => [r.path, r])), at: Date.now() };
 }

@@ -286,3 +286,16 @@ export const searchInstitutionsNow = () => call<{ result: InstitutionSearch }>('
 export const addDiscoverySource = (url: string, institution_id: string | null, name?: string) =>
   call<{ source: DiscoverySource }>('discovery-source-add', { method: 'POST', body: JSON.stringify({ url, institution_id, name }) });
 export const setDiscoverySourceStatus = (id: number, status: 'activa' | 'pausada' | 'descartada') => call<{ ok: true }>('discovery-source-status', { method: 'POST', body: JSON.stringify({ id, status }) });
+
+/* ---------------------------------------------------- Blog */
+export interface BlogSettings { enabled: boolean; every_days: number }
+export interface BlogRunResult { status: 'publicado' | 'no_toca' | 'sin_temas' | 'error' | 'desactivado'; slug?: string; title?: string; error?: string; cost_usd?: number; at?: string }
+export interface BlogAdmin {
+  settings: BlogSettings; ai: { configured: boolean; model: string };
+  posts: { id: number; slug: string; title: string; pillar: string; status: 'publicado' | 'oculto'; published_at: string; cost_usd: number }[];
+  last_run: BlogRunResult | null; next_topic: { pillar: string; brief: string } | null; topics_left: number; next_at: string | null;
+}
+export const fetchBlogAdmin = () => call<BlogAdmin>('blog');
+export const saveBlogSettings = (s: Partial<BlogSettings>) => call<{ settings: BlogSettings }>('blog-settings', { method: 'POST', body: JSON.stringify(s) });
+export const generateBlogPost = () => call<{ result: BlogRunResult }>('blog-generate', { method: 'POST', body: '{}' });
+export const setBlogPostStatus = (id: number, status: 'publicado' | 'oculto') => call<{ ok: true }>('blog-status', { method: 'POST', body: JSON.stringify({ id, status }) });

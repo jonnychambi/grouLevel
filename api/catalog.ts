@@ -10,12 +10,16 @@
  *    programa, con límite por IP.
  * Cacheado en el CDN de Vercel 60 s; los cambios del administrador se ven en ~1 minuto.
  * 404 si aún no se ha publicado nada → el sitio usa el JSON incluido en el build.
+ *
+ * GET /api/catalog?blog=list    — artículos publicados del blog (sin el cuerpo).
+ * GET /api/catalog?blog=<slug>  — un artículo completo.
  */
 import { json } from './_lib/http.js';
 import { isDbConfigured } from './_lib/db.js';
 import { getCurrentCatalog } from './_lib/catalogRepo.js';
 import { rateLimited } from './_lib/guard.js';
 import { toLiteCourse } from '../scripts/catalogLite.mjs';
+import { getPublished, listPublished } from './_lib/blog.js';
 
 const SITE_HOSTS = /(^|\.)groulevel\.com$|\.vercel\.app$|^localhost(:\d+)?$|^127\.0\.0\.1(:\d+)?$/;
 const CACHE = 'public, max-age=0, s-maxage=60, stale-while-revalidate=600';
@@ -41,6 +45,20 @@ export async function GET(request: Request): Promise<Response> {
   }
   if (!isDbConfigured()) return json(404, { error: 'db_not_configured' });
   const params = new URL(request.url).searchParams;
+  const blog = params.get('blog');
+  if (blog !== null) {
+    try {
+      if (blog === 'list') {
+        const posts = (await listPublished()).map(({ sections: _s, faq: _f, links: _l, intro: _i, ...p }) => p);
+        return json(200, { posts }, { 'Cache-Control': CACHE, Vary: VARY });
+      }
+      const post = /^[a-z0-9-]{1,100}$/.test(blog) ? await getPublished(blog) : null;
+      return post ? json(200, { post }, { 'Cache-Control': CACHE, Vary: VARY }) : json(404, { error: 'not_found' }, { 'Cache-Control': 'public, s-maxage=60', Vary: VARY });
+    } catch (err) {
+      console.error('blog', err instanceof Error ? err.message : err);
+      return json(500, { error: 'server_error' }, { 'Cache-Control': 'no-store' });
+    }
+  }
   try {
     const current = await getCurrentCatalog();
     if (!current) return json(404, { error: 'empty' }, { 'Cache-Control': 'public, s-maxage=60', Vary: VARY });

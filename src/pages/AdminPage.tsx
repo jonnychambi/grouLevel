@@ -8,6 +8,7 @@ import { DatabasePanel } from '../components/admin/DatabasePanel';
 import { RefreshPanel } from '../components/admin/RefreshPanel';
 import { AddProgramsPanel } from '../components/admin/AddProgramsPanel';
 import { DiscoveryPanel } from '../components/admin/DiscoveryPanel';
+import { BlogPanel } from '../components/admin/BlogPanel';
 import { DemandPanel } from '../components/admin/DemandPanel';
 import { ProfilesPanel } from '../components/admin/ProfilesPanel';
 import { ReviewsPanel } from '../components/admin/ReviewsPanel';
@@ -25,7 +26,7 @@ import { effectivePrice, formatDate, formatMoney } from '../utils/format';
 import { PROGRAM_TYPE_LABELS } from '../utils/labels';
 import { normalize } from '../utils/text';
 
-type Tab = 'rendimiento' | 'programas' | 'agregar' | 'descubrimiento' | 'actualizaciones' | 'instituciones' | 'leads' | 'perfiles' | 'resenas' | 'importar' | 'versiones' | 'base-de-datos';
+type Tab = 'rendimiento' | 'programas' | 'agregar' | 'descubrimiento' | 'blog' | 'actualizaciones' | 'instituciones' | 'leads' | 'perfiles' | 'resenas' | 'importar' | 'versiones' | 'base-de-datos';
 type BadgeKey = keyof AdminSummary;
 
 /** Menú del administrador agrupado por tipo de tarea. Las insignias muestran pendientes. */
@@ -34,6 +35,7 @@ const SECTIONS: { group: string; items: { id: Tab; label: string; icon: IconName
     { id: 'programas', label: 'Programas', icon: 'book' },
     { id: 'agregar', label: 'Agregar programas', icon: 'plus', badge: 'drafts_ready', hint: 'Borradores listos para revisar' },
     { id: 'descubrimiento', label: 'Descubrimiento', icon: 'globe' },
+    { id: 'blog', label: 'Blog', icon: 'file' },
     { id: 'actualizaciones', label: 'Actualizaciones', icon: 'history', badge: 'updates', hint: 'Cambios detectados en los links' },
     { id: 'instituciones', label: 'Instituciones', icon: 'building' }
   ] },
@@ -333,6 +335,8 @@ export default function AdminPage() {
             onNotice={(text) => { setNotice({ tone: 'ok', text }); void loadSummary(); }}
             onPublished={async () => { await refreshCatalog(); await loadSummary(); }}
           />
+        ) : tab === 'blog' ? (
+          <BlogPanel onError={handleError} onNotice={(text) => setNotice({ tone: 'ok', text })} />
         ) : tab === 'actualizaciones' ? (
           <RefreshPanel
             courses={catalog.courses}

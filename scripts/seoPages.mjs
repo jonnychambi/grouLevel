@@ -36,7 +36,7 @@ const duration = (c) => c.duration_text || (c.duration_hours ? `${c.duration_hou
 const facts = (c) => [TYPE[c.program_type], MODALITY[c.modality], duration(c), priceText(c)].filter(Boolean).join(' · ');
 
 /** Páginas que dependen del catálogo (en Vercel las sirve api/seo.ts). */
-export const isCatalogPath = (path) => isContentPath(path) || path === '/' || path === '/programas' || path === '/instituciones' || /^\/(programas|programa|institucion)\/[^/]+$/.test(path) || /^\/(programa|institucion)\/[^/]+\/opiniones$/.test(path);
+export const isCatalogPath = (path) => isContentPath(path) || /^\/blog(\/[a-z0-9-]+)?$/.test(path) || path === '/' || path === '/programas' || path === '/instituciones' || /^\/(programas|programa|institucion)\/[^/]+$/.test(path) || /^\/(programa|institucion)\/[^/]+\/opiniones$/.test(path);
 
 /**
  * Construye todas las páginas indexables.
