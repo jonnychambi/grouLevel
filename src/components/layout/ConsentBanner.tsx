@@ -25,7 +25,7 @@ export function ConsentBanner() {
     <div role="region" aria-label="Preferencias de cookies" className="fixed inset-x-0 bottom-0 z-[65] p-3 sm:p-5">
       <div className="mx-auto flex max-w-3xl animate-slide-up flex-col gap-3 rounded-2xl border border-line-strong bg-raise/95 p-4 shadow-2xl backdrop-blur-xl sm:flex-row sm:items-center">
         <p className="flex-1 text-sm text-gray">
-          Usamos cookies analíticas (Google Analytics) para entender cómo se usa Groulevel y mejorarlo. No usamos cookies publicitarias ni compartimos tus datos de contacto con Google.
+          Usamos cookies analíticas (Google Analytics y nuestra propia medición) para entender cómo se navega Groulevel y mejorarlo. No usamos cookies publicitarias ni compartimos tus datos de contacto con Google.
         </p>
         <div className="flex shrink-0 gap-2">
           <button className="btn btn-ghost btn-sm" onClick={() => decide('denied')}>Rechazar</button>

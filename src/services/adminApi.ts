@@ -255,6 +255,14 @@ export interface DemandReport {
   devices: (DemandMetrics & { key: string })[];
   daily: (DemandMetrics & { day: string })[];
   options: { channels: string[]; countries: string[] };
+  /** Páginas vistas (todo el sitio, anónimo). No se filtran por canal/país/área. */
+  pages?: {
+    totals: { page_views: number; blog_views: number };
+    kinds: { key: string; views: number }[];
+    daily: { day: string; views: number; blog: number }[];
+    blog: { path: string; title: string | null; slug: string | null; views: number }[];
+    blog_channels: Record<string, number>;
+  };
 }
 export const fetchDemand = (f: { days: number; channel?: string; country?: string; category?: string }) => {
   const q = new URLSearchParams({ days: String(f.days) });
@@ -299,3 +307,15 @@ export const fetchBlogAdmin = () => call<BlogAdmin>('blog');
 export const saveBlogSettings = (s: Partial<BlogSettings>) => call<{ settings: BlogSettings }>('blog-settings', { method: 'POST', body: JSON.stringify(s) });
 export const generateBlogPost = () => call<{ result: BlogRunResult }>('blog-generate', { method: 'POST', body: '{}' });
 export const setBlogPostStatus = (id: number, status: 'publicado' | 'oculto') => call<{ ok: true }>('blog-status', { method: 'POST', body: JSON.stringify({ id, status }) });
+
+/* ---------------------------------------------------- Recorridos por visita */
+export interface VisitRow {
+  id: string; visitor: string; visitor_id: string; visitor_sessions: number; started_at: string; last_at: string;
+  channel: string; source: string; campaign: string; landing: string; country: string; city: string; device: string;
+  pages: number; actions: number; lead: { id: string; name: string | null; email: string | null } | null;
+}
+export interface VisitsReport { days: number; summary: { visits: number; visitors: number; with_lead: number; avg_pages: number; avg_seconds: number }; visits: VisitRow[] }
+export interface VisitStep { at: string; type: string; path: string; label: string; course: string | null; institution: string | null }
+export const fetchVisits = (f: { days: number; leads?: boolean; channel?: string }) =>
+  call<VisitsReport>(`visits&days=${f.days}${f.leads ? '&leads=1' : ''}${f.channel ? `&channel=${encodeURIComponent(f.channel)}` : ''}`);
+export const fetchVisit = (id: string) => call<{ events: VisitStep[] }>(`visit&id=${encodeURIComponent(id)}`);

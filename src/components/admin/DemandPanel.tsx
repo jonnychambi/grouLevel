@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Category } from '../../types';
 import { fetchDemand, type DemandMetrics, type DemandReport } from '../../services/adminApi';
 import { Icon } from '../ui/Icon';
+import { VisitsSection } from './VisitsSection';
 
 const num = (n: number) => n.toLocaleString('es-PE');
 const rate = (leads: number, views: number) => (views ? `${((leads / views) * 100).toFixed(1)}%` : '—');
@@ -73,6 +74,73 @@ function Trend({ daily, days }: { daily: DemandReport['daily']; days: number }) 
   );
 }
 
+const KIND_LABEL: Record<string, string> = { inicio: 'Inicio', blog: 'Blog', programa: 'Fichas de programas', institucion: 'Instituciones', listado: 'Listados y comparador', contenido: 'Guías, carreras y herramientas', otra: 'Otras' };
+
+/** Páginas vistas de todo el sitio y del blog (conteo anónimo desde que se activó). */
+function SiteTraffic({ pages, days }: { pages: NonNullable<DemandReport['pages']>; days: number }) {
+  const series = useMemo(() => {
+    const byDay = new Map(pages.daily.map((d) => [d.day, d]));
+    return Array.from({ length: days }, (_, k) => {
+      const day = new Date(Date.now() - (days - 1 - k) * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'America/Lima' });
+      return { day, views: byDay.get(day)?.views ?? 0, blog: byDay.get(day)?.blog ?? 0 };
+    });
+  }, [pages, days]);
+  const max = Math.max(1, ...series.map((x) => x.views));
+  const channels = Object.entries(pages.blog_channels).sort((a, b) => b[1] - a[1]);
+  return (
+    <>
+      <h2 className="mt-10 text-lg text-white">Visitas al sitio y al blog</h2>
+      <p className="mt-1 text-sm text-gray">Páginas vistas en todo el sitio (conteo anónimo, sin filtros de canal, país ni área). Empezó a contarse con esta actualización.</p>
+      <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="card p-4"><dt className="text-xs text-gray">Páginas vistas</dt><dd className="tnum mt-1 text-2xl text-white">{num(pages.totals.page_views)}</dd></div>
+        <div className="card p-4"><dt className="text-xs text-gray">Visitas al blog</dt><dd className="tnum mt-1 text-2xl text-white">{num(pages.totals.blog_views)}</dd></div>
+        <div className="card p-4"><dt className="text-xs text-gray">Artículos con visitas</dt><dd className="tnum mt-1 text-2xl text-white">{num(pages.blog.filter((b) => b.slug).length)}</dd></div>
+        <div className="card p-4"><dt className="text-xs text-gray">Blog / total</dt><dd className="tnum mt-1 text-2xl text-white">{pages.totals.page_views ? `${((pages.totals.blog_views / pages.totals.page_views) * 100).toFixed(1)}%` : '—'}</dd></div>
+      </dl>
+      <section className="card mt-4 p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h3 className="label-mono">Páginas vistas por día</h3>
+          <span className="flex items-center gap-3 text-xs text-gray"><span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-blue/80" />Sitio</span><span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-lime" />Blog</span></span>
+        </div>
+        <div className="mt-4 flex h-32 items-end gap-[2px]" role="img" aria-label={`Páginas vistas por día en los últimos ${days} días`}>
+          {series.map((x) => (
+            <div key={x.day} className="relative flex h-full flex-1 flex-col justify-end" title={`${shortDay(x.day)}: ${num(x.views)} páginas vistas · ${num(x.blog)} del blog`}>
+              <div className="w-full rounded-t-[3px] bg-blue/80" style={{ height: `${x.views ? Math.max(3, ((x.views - x.blog) / max) * 100) : 0}%` }} />
+              {x.blog > 0 && <div className="w-full bg-lime" style={{ height: `${Math.max(2, (x.blog / max) * 100)}%` }} />}
+            </div>
+          ))}
+        </div>
+        <div className="mt-2 flex justify-between text-[11px] text-muted"><span>{shortDay(series[0]?.day ?? '')}</span><span>{shortDay(series.at(-1)?.day ?? '')}</span></div>
+      </section>
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <section className="card p-5">
+          <h3 className="label-mono">Artículos del blog más leídos</h3>
+          {!pages.blog.length ? <p className="mt-3 text-sm text-muted">Aún no hay visitas al blog en este período.</p> : (
+            <ul className="mt-3 space-y-2 text-sm">
+              {pages.blog.map((b) => (
+                <li key={b.path} className="flex justify-between gap-3">
+                  {b.slug ? <a href={b.path} target="_blank" rel="noreferrer" className="min-w-0 truncate text-gray hover:text-white">{b.title}</a> : <span className="min-w-0 truncate text-gray">{b.path === '/blog' ? 'Portada del blog' : `${b.path} (no publicado)`}</span>}
+                  <span className="tnum shrink-0 text-white">{num(b.views)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {channels.length > 0 && <p className="mt-4 text-xs text-muted">Origen de las visitas al blog: {channels.map(([k, v]) => `${k} ${num(v)}`).join(' · ')}</p>}
+        </section>
+        <section className="card p-5">
+          <h3 className="label-mono">Páginas vistas por sección</h3>
+          <ul className="mt-3 space-y-2 text-sm">
+            {pages.kinds.map((k) => (
+              <li key={k.key} className="flex justify-between gap-3"><span className="text-gray">{KIND_LABEL[k.key] ?? k.key}</span><span className="tnum text-white">{num(k.views)}</span></li>
+            ))}
+            {!pages.kinds.length && <li className="text-muted">Sin datos aún.</li>}
+          </ul>
+        </section>
+      </div>
+    </>
+  );
+}
+
 function SortTh({ k, label, sort, setSort }: { k: SortKey; label: string; sort: SortKey; setSort: (k: SortKey) => void }) {
   return (
     <th className="px-3 py-2 text-right">
@@ -123,7 +191,7 @@ export function DemandPanel({ categories, onError }: { categories: Category[]; o
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl text-white">Rendimiento</h1>
-          <p className="mt-1 max-w-3xl text-sm text-gray">Qué programas e instituciones generan más interés y desde dónde llega la gente. Conteo propio y anónimo (sin datos personales), independiente de GA4 y del banner de cookies. Las solicitudes se cuentan al guardarse.</p>
+          <p className="mt-1 max-w-3xl text-sm text-gray">Qué programas e instituciones generan más interés, cuánto se visita el sitio y el blog, y desde dónde llega la gente. Los conteos son propios y anónimos; el recorrido de cada visita solo se registra con consentimiento. Las solicitudes se cuentan al guardarse.</p>
         </div>
         <button className="btn btn-quiet btn-sm" onClick={() => void load()} disabled={loading}>{loading ? 'Cargando…' : 'Actualizar'}</button>
       </div>
@@ -172,6 +240,10 @@ export function DemandPanel({ categories, onError }: { categories: Category[]; o
       {data && (
         <>
           <div className="mt-5"><Trend daily={data.daily} days={data.days} /></div>
+
+          {data.pages && <SiteTraffic pages={data.pages} days={data.days} />}
+
+          <VisitsSection days={data.days} onError={onError} />
 
           <h2 className="mt-10 text-lg text-white">Origen de las visitas</h2>
           <div className="mt-3 grid gap-4 lg:grid-cols-2">

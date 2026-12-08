@@ -13,7 +13,7 @@ import type { AnalyticsEvent, AnalyticsEventMap, AnalyticsEventName, CourseConte
 import { getAttribution, getSessionId } from './attribution';
 import { STORAGE_KEYS, storage } from './storage';
 import { effectivePrice, uid } from '../utils/format';
-import { gaSink } from './ga';
+import { consentStore, gaSink } from './ga';
 
 type Sink = (event: AnalyticsEvent) => void;
 
@@ -50,16 +50,64 @@ const DEMAND: Partial<Record<AnalyticsEventName, string>> = {
   lead_form_opened: 'lead_open', share_clicked: 'share', institution_viewed: 'institution_view'
 };
 
-function demandSink(e: AnalyticsEvent): void {
-  const event = DEMAND[e.name];
-  if (!event || import.meta.env.DEV || window.location.pathname.replace(import.meta.env.BASE_URL, '/').startsWith('/admin')) return;
-  const p = e.props as unknown as Record<string, unknown>;
+const currentPath = () => window.location.pathname.replace(import.meta.env.BASE_URL, '/');
+const trackingOff = () => import.meta.env.DEV || /^\/(admin|interno)(\/|$)/.test(currentPath());
+
+/**
+ * Identificadores del recorrido: solo si la persona aceptó las cookies analíticas. Visitante = aleatorio y
+ * persistente en este navegador; sesión = la de esta pestaña. Sin consentimiento no se envía nada que la identifique.
+ */
+function journeyIds(): { visitor_id: string; session_id: string } | undefined {
+  if (consentStore.get() !== 'granted') return undefined;
+  let visitor = storage.get<string | null>(STORAGE_KEYS.visitor, null);
+  if (!visitor) {
+    visitor = `v_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+    storage.set(STORAGE_KEYS.visitor, visitor);
+  }
+  return { visitor_id: visitor, session_id: getSessionId() };
+}
+
+function send(payload: Record<string, unknown>): void {
   const a = getAttribution();
-  const body = JSON.stringify({ event, course_id: p.course_id, institution_id: p.institution_id, utm_source: a.utm_source, utm_medium: a.utm_medium, utm_campaign: a.utm_campaign, referrer: a.referrer });
+  const body = JSON.stringify({ ...payload, path: currentPath(), journey: journeyIds(), utm_source: a.utm_source, utm_medium: a.utm_medium, utm_campaign: a.utm_campaign, referrer: a.referrer });
   const url = `${import.meta.env.BASE_URL}api/track`;
   // sendBeacon no se pierde si la persona sale de la página (p. ej. clic al sitio de la institución).
   if (!navigator.sendBeacon?.(url, new Blob([body], { type: 'application/json' }))) {
     void fetch(url, { method: 'POST', body, headers: { 'Content-Type': 'application/json' }, keepalive: true }).catch(() => {});
+  }
+}
+
+function demandSink(e: AnalyticsEvent): void {
+  if (trackingOff()) return;
+  const p = e.props as unknown as Record<string, unknown>;
+  const event = DEMAND[e.name];
+  if (event) return send({ event, course_id: p.course_id, institution_id: p.institution_id });
+  // Pasos del recorrido sin contador propio: solo con consentimiento.
+  const step = JOURNEY_ACTIONS[e.name]?.(p);
+  if (step && consentStore.get() === 'granted') send({ event: 'action', ...step });
+}
+
+/** Acciones que se muestran en el recorrido de una visita (texto breve, sin datos de contacto). */
+const JOURNEY_ACTIONS: Partial<Record<AnalyticsEventName, (p: Record<string, unknown>) => Record<string, unknown>>> = {
+  search_performed: (p) => ({ action: 'search', label: `Buscó «${String(p.query ?? '').slice(0, 80)}» (${p.results_count} resultados)` }),
+  filter_applied: (p) => ({ action: 'filter', label: `Filtró ${p.filter}: ${String(p.value ?? '').slice(0, 60)}` }),
+  comparison_viewed: (p) => ({ action: 'comparison', label: `Comparó ${p.count} programas` }),
+  lead_submitted: (p) => ({ action: 'lead', lead_id: p.lead_id, course_id: p.course_id, label: 'Envió una solicitud de información' }),
+  profile_analysis_started: (p) => ({ action: 'profile_started', label: `Empezó el análisis de perfil (${p.source === 'cv' ? 'con CV' : 'con texto'})` }),
+  profile_submitted: () => ({ action: 'profile', label: 'Recibió su diagnóstico de perfil' }),
+  review_submitted: (p) => ({ action: 'review', course_id: p.course_id, label: `Envió una reseña (${p.rating}/5)` }),
+  referral_shared: (p) => ({ action: 'referral', label: `Compartió su enlace de referido (${p.channel})` }),
+  rewards_cta_clicked: (p) => ({ action: 'rewards_cta', label: `Rewards: ${p.cta}` }),
+  route_course_clicked: (p) => ({ action: 'route_course', course_id: p.course_id, label: `Abrió un programa de su ruta (etapa ${p.stage})` })
+};
+
+/** Página vista (anónima; con consentimiento también entra al recorrido). Se llama al cambiar de ruta. */
+export function trackPageView(): void {
+  if (trackingOff()) return;
+  try {
+    send({ event: 'page_view', title: document.title.replace(/\s*\|\s*Groulevel$/, '').slice(0, 160) });
+  } catch {
+    /* nunca romper la navegación */
   }
 }
 

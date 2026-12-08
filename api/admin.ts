@@ -37,6 +37,8 @@
  *   POST /api/admin?action=refresh-apply { id, fields? }            → aplica la propuesta (todos o algunos campos) → { version, update }
  *   POST /api/admin?action=refresh-discard { id }                   → { ok }
  *   GET  /api/admin?action=demand&days=30[&channel=&country=&category=] → panel de demanda (vistas, leads, origen)
+ *   GET  /api/admin?action=visits&days=7[&leads=1&channel=]       → recorridos por visita (solo con consentimiento)
+ *   GET  /api/admin?action=visit&id=…                               → pasos de una visita
  *   GET  /api/admin?action=summary                                  → pendientes por sección (insignias del panel)
  *   GET  /api/admin?action=import                                   → borradores de programas creados desde links
  *   POST /api/admin?action=import-add { links, institution_id? }    → { added, skipped }
@@ -72,6 +74,7 @@ import { dbStatus, importFromBlob } from './_lib/dbSync.js';
 import { getCurrentCatalog, listVersions, publishCatalog, readVersion, VersionConflictError } from './_lib/catalogRepo.js';
 import { legacyBlobSources } from './_lib/legacyBlob.js';
 import { demandReport } from './_lib/demand.js';
+import { listVisits, pagesReport, visitDetail } from './_lib/visits.js';
 import { adminSummary, enqueueLinks, listDrafts, processQueue, publishDrafts, PublishError, setDraftStatus, updateDraft } from './_lib/programImport.js';
 import { runSyllabusBatch, syllabusOverview } from './_lib/syllabusEnrich.js';
 import { blogAdminOverview, generatePost, saveBlogSettings, setPostStatus, type BlogSettings } from './_lib/blog.js';
@@ -318,7 +321,12 @@ async function handleGet(request: Request): Promise<Response> {
   if (act === 'discovery') return json(200, await discoveryOverview());
   if (act === 'blog') return json(200, await blogAdminOverview());
   if (act === 'summary') return json(200, await adminSummary());
-  if (act === 'demand') return json(200, await demandReport({ days: Number(params.get('days')) || 30, channel: params.get('channel'), country: params.get('country'), category: params.get('category') }));
+  if (act === 'demand') {
+    const report = await demandReport({ days: Number(params.get('days')) || 30, channel: params.get('channel'), country: params.get('country'), category: params.get('category') });
+    return json(200, { ...report, pages: await pagesReport(report.days) });
+  }
+  if (act === 'visits') return json(200, await listVisits({ days: Number(params.get('days')) || 7, leads_only: params.get('leads') === '1', channel: params.get('channel') || null }));
+  if (act === 'visit') return json(200, { events: await visitDetail(String(params.get('id') ?? '').slice(0, 40)) });
   if (act === 'reviews') return json(200, { reviews: await listAllReviews() });
   if (act === 'review-incentives') return json(200, { incentives: await listIncentives() });
   if (act === 'review-reports') return json(200, { reports: await listReports() });

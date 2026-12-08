@@ -15,6 +15,7 @@ import { runRefresh } from './_lib/programRefresh.js';
 import { processQueue } from './_lib/programImport.js';
 import { autoPublish, runDiscovery, searchDue, searchInstitutions } from './_lib/programDiscovery.js';
 import { purgeOldFiles } from './_lib/profiles.js';
+import { purgeVisits } from './_lib/visits.js';
 import { blogDue, generatePost } from './_lib/blog.js';
 
 const failed = (step: string) => (err: unknown) => {
@@ -34,12 +35,13 @@ export async function GET(request: Request): Promise<Response> {
   }
   const started = Date.now();
   const purged = await purgeOldFiles().catch(failed('purge'));
+  const visitsPurged = await purgeVisits().catch(failed('visits_purge'));
   const discovered = await runDiscovery({ timeBudgetMs: 35_000 }).catch(failed('discovery'));
   const searched = (await searchDue().catch(() => false)) ? await searchInstitutions({ timeoutMs: 60_000 }).catch(failed('search')) : null;
   const imported = await processQueue({ timeBudgetMs: 70_000, concurrency: 6 });
   const published = await autoPublish().catch(failed('autopublish'));
   const summary = await runRefresh('cron', { timeBudgetMs: Math.max(30_000, 280_000 - (Date.now() - started)) });
-  const report = { discovered, searched, imported, published, purged };
+  const report = { discovered, searched, imported, published, purged, visitsPurged };
   console.log('refresh', JSON.stringify(summary), 'cron', JSON.stringify(report));
   return json(200, { ...summary, ...report });
 }

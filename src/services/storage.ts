@@ -58,5 +58,6 @@ export const STORAGE_KEYS = {
   events: 'analytics-events',
   firstTouch: 'attribution:first-touch',
   lastTouch: 'attribution:last-touch',
-  session: 'session-id'
+  session: 'session-id',
+  visitor: 'visitor-id'
 } as const;
