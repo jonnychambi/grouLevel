@@ -298,14 +298,19 @@ export const setDiscoverySourceStatus = (id: number, status: 'activa' | 'pausada
 /* ---------------------------------------------------- Blog */
 export interface BlogSettings { enabled: boolean; every_days: number }
 export interface BlogRunResult { status: 'publicado' | 'no_toca' | 'sin_temas' | 'error' | 'desactivado'; slug?: string; title?: string; error?: string; cost_usd?: number; at?: string }
+export type BlogPillar = 'carreras' | 'comparativas' | 'tendencias' | 'decisiones';
+export interface BlogBrief { id: string; text: string; mode: 'prompt' | 'intro'; pillar: BlogPillar | null; created_at: string; attempts?: number }
 export interface BlogAdmin {
   settings: BlogSettings; ai: { configured: boolean; model: string };
   posts: { id: number; slug: string; title: string; pillar: string; status: 'publicado' | 'oculto'; published_at: string; cost_usd: number }[];
-  last_run: BlogRunResult | null; next_topic: { pillar: string; brief: string } | null; topics_left: number; next_at: string | null;
+  last_run: BlogRunResult | null; next_topic: { pillar: string; brief: string } | null; topics_left: number; next_at: string | null; queue: BlogBrief[];
 }
 export const fetchBlogAdmin = () => call<BlogAdmin>('blog');
 export const saveBlogSettings = (s: Partial<BlogSettings>) => call<{ settings: BlogSettings }>('blog-settings', { method: 'POST', body: JSON.stringify(s) });
-export const generateBlogPost = () => call<{ result: BlogRunResult }>('blog-generate', { method: 'POST', body: '{}' });
+export const generateBlogPost = (brief?: { text: string; mode: 'prompt' | 'intro'; pillar: BlogPillar | null }) =>
+  call<{ result: BlogRunResult }>('blog-generate', { method: 'POST', body: JSON.stringify(brief ?? {}) });
+export const queueBlogBrief = (brief: { text: string; mode: 'prompt' | 'intro'; pillar: BlogPillar | null }) => call<{ queue: BlogBrief[] }>('blog-queue-add', { method: 'POST', body: JSON.stringify(brief) });
+export const removeBlogBrief = (id: string) => call<{ queue: BlogBrief[] }>('blog-queue-remove', { method: 'POST', body: JSON.stringify({ id }) });
 export const setBlogPostStatus = (id: number, status: 'publicado' | 'oculto') => call<{ ok: true }>('blog-status', { method: 'POST', body: JSON.stringify({ id, status }) });
 
 /* ---------------------------------------------------- Recorridos por visita */

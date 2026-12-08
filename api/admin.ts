@@ -48,7 +48,9 @@
  *   POST /api/admin?action=import-publish { ids, status? }          → publica los borradores como programas → { version, published, skipped }
  *   GET  /api/admin?action=blog                                     → blog: configuración, artículos, próximo tema
  *   POST /api/admin?action=blog-settings { enabled?, every_days? }  → { settings }
- *   POST /api/admin?action=blog-generate                            → escribe y publica el siguiente artículo ahora
+ *   POST /api/admin?action=blog-generate { text?, mode?, pillar? }  → escribe y publica ahora (con encargo editorial opcional)
+ *   POST /api/admin?action=blog-queue-add { text, mode, pillar? }   → encargo para la próxima publicación automática
+ *   POST /api/admin?action=blog-queue-remove { id }                 → quita un encargo de la cola
  *   POST /api/admin?action=blog-status { id, status }               → publicado | oculto
  *   GET  /api/admin?action=discovery                                → descubrimiento: configuración, fuentes, instituciones sugeridas
  *   POST /api/admin?action=discovery-settings { frequency?, max_per_source?, auto_publish?, search_institutions?, auto_approve? }
@@ -77,7 +79,7 @@ import { demandReport } from './_lib/demand.js';
 import { listVisits, pagesReport, visitDetail } from './_lib/visits.js';
 import { adminSummary, enqueueLinks, listDrafts, processQueue, publishDrafts, PublishError, setDraftStatus, updateDraft } from './_lib/programImport.js';
 import { runSyllabusBatch, syllabusOverview } from './_lib/syllabusEnrich.js';
-import { blogAdminOverview, generatePost, saveBlogSettings, setPostStatus, type BlogSettings } from './_lib/blog.js';
+import { blogAdminOverview, enqueueBrief, generatePost, makeBrief, removeBrief, saveBlogSettings, setPostStatus, type BlogSettings } from './_lib/blog.js';
 import { addSource, autoPublish, discoveryOverview, runDiscovery, saveDiscoverySettings, searchInstitutions, setSourceStatus, type DiscoverySettings } from './_lib/programDiscovery.js';
 import { applyAllUpdates, applyUpdate, checkOne, discardUpdate, refreshOverview, runRefresh, saveSettings, UpdateNotPendingError, type RefreshSettings } from './_lib/programRefresh.js';
 
@@ -207,7 +209,22 @@ async function handlePost(request: Request): Promise<Response> {
     const body = await readJson<Partial<BlogSettings>>(request);
     return json(200, { settings: await saveBlogSettings(body ?? {}) });
   }
-  if (act === 'blog-generate') return json(200, { result: await generatePost({ force: true }) });
+  if (act === 'blog-generate') {
+    const body = await readJson<{ text?: string; mode?: string; pillar?: string }>(request);
+    if (!body?.text?.trim()) return json(200, { result: await generatePost({ force: true }) });
+    const brief = makeBrief(body);
+    if ('error' in brief) return json(400, { error: 'bad_request', message: brief.error });
+    return json(200, { result: await generatePost({ force: true, brief }) });
+  }
+  if (act === 'blog-queue-add') {
+    const brief = makeBrief((await readJson<Record<string, unknown>>(request)) ?? {});
+    if ('error' in brief) return json(400, { error: 'bad_request', message: brief.error });
+    return json(200, { queue: await enqueueBrief(brief) });
+  }
+  if (act === 'blog-queue-remove') {
+    const body = await readJson<{ id?: string }>(request);
+    return json(200, { queue: await removeBrief(String(body?.id ?? '')) });
+  }
   if (act === 'blog-status') {
     const body = await readJson<{ id?: number; status?: string }>(request);
     const status = body?.status === 'publicado' || body?.status === 'oculto' ? body.status : null;

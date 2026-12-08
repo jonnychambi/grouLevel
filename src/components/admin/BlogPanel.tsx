@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { fetchBlogAdmin, generateBlogPost, saveBlogSettings, setBlogPostStatus, type BlogAdmin } from '../../services/adminApi';
+import { fetchBlogAdmin, generateBlogPost, queueBlogBrief, removeBlogBrief, saveBlogSettings, setBlogPostStatus, type BlogAdmin, type BlogPillar } from '../../services/adminApi';
 import { Icon } from '../ui/Icon';
 
 const when = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString('es-PE', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
@@ -78,6 +78,8 @@ export function BlogPanel({ onError, onNotice }: { onError: (e: unknown) => void
         </section>
       )}
 
+      {data && <BriefComposer data={data} busy={busy} run={run} onNotice={onNotice} onError={onError} reload={load} />}
+
       <section className="card mt-6 p-5" aria-labelledby="posts-title">
         <h2 id="posts-title" className="text-lg text-white">Artículos ({data?.posts.length ?? 0})</h2>
         {data?.posts.length ? (
@@ -97,5 +99,90 @@ export function BlogPanel({ onError, onNotice }: { onError: (e: unknown) => void
         ) : <p className="mt-3 text-sm text-muted">Todavía no hay artículos. Pulsa «Generar artículo ahora» o espera la publicación automática.</p>}
       </section>
     </div>
+  );
+}
+
+const PILLAR_OPTIONS: { value: BlogPillar | ''; label: string }[] = [
+  { value: '', label: 'Automático' }, { value: 'carreras', label: 'Carreras y rutas' }, { value: 'comparativas', label: 'Comparativas' },
+  { value: 'tendencias', label: 'Tendencias y skills' }, { value: 'decisiones', label: 'Decisiones y perfil' }
+];
+const MAX = 2000;
+
+/** Encargo editorial: un texto propio como indicación o como introducción del próximo artículo. */
+function BriefComposer({ data, busy, run, onNotice, onError, reload }: {
+  data: BlogAdmin; busy: string | null; run: (key: string, fn: () => Promise<void>) => Promise<void>;
+  onNotice: (t: string) => void; onError: (e: unknown) => void; reload: () => Promise<void>;
+}) {
+  const [text, setText] = useState('');
+  const [mode, setMode] = useState<'prompt' | 'intro'>('prompt');
+  const [pillar, setPillar] = useState<BlogPillar | ''>('');
+  const valid = text.trim().length >= 20 && text.length <= MAX;
+  const brief = { text: text.trim(), mode, pillar: pillar || null };
+
+  const now = () => run('brief-now', async () => {
+    const { result } = await generateBlogPost(brief);
+    if (result.status === 'publicado') {
+      onNotice(`Artículo publicado: «${result.title}». Costo aprox. US$ ${(result.cost_usd ?? 0).toFixed(2)}. Se verá en /blog en aproximadamente 1 minuto.`);
+      setText('');
+    } else onError(new Error(result.error ?? 'No se pudo generar el artículo.'));
+    await reload();
+  });
+  const later = () => run('brief-queue', async () => {
+    await queueBlogBrief(brief);
+    setText('');
+    onNotice('Encargo guardado: se usará en la próxima publicación automática, antes que el plan editorial.');
+    await reload();
+  });
+
+  return (
+    <section className="card mt-6 p-5" aria-labelledby="brief-title">
+      <h2 id="brief-title" className="text-lg text-white">Encargar un artículo</h2>
+      <p className="mt-1 max-w-3xl text-sm text-gray">
+        Escribe qué artículo quieres o su introducción. La IA lo completa con los datos vigentes del catálogo y las mismas reglas del blog (sin inventar cifras ni prometer empleo).
+      </p>
+      <div role="radiogroup" aria-label="Uso del texto" className="mt-4 flex flex-wrap gap-2">
+        {([['prompt', 'Indicaciones para la IA', 'Tema, enfoque, público y puntos a cubrir.'], ['intro', 'Introducción del artículo', 'Se publica tal cual y el artículo continúa desde ahí.']] as const).map(([v, label, hint]) => (
+          <button key={v} type="button" role="radio" aria-checked={mode === v} onClick={() => setMode(v)}
+            className={`rounded-lg border px-3 py-2 text-left text-sm ${mode === v ? 'border-blue bg-blue/10 text-white' : 'border-line text-gray hover:text-white'}`}>
+            <span className="block font-bold">{label}</span><span className="block text-xs text-muted">{hint}</span>
+          </button>
+        ))}
+      </div>
+      <label className="mt-4 block text-sm text-white" htmlFor="brief-text">{mode === 'prompt' ? 'Indicaciones' : 'Introducción'}</label>
+      <textarea id="brief-text" className="input mt-1.5 min-h-40 resize-y py-3" maxLength={MAX} value={text} onChange={(e) => setText(e.target.value)}
+        placeholder={mode === 'prompt'
+          ? 'Ej.: Escribe sobre cómo elegir un curso de Power BI para analistas de finanzas que nunca programaron. Compara cursos cortos vs. especializaciones, menciona cuánto tiempo semanal requieren y qué preguntar sobre el proyecto final.'
+          : 'Ej.: Cada año miles de profesionales en Perú se preguntan si deben aprender Python o quedarse con Excel. La respuesta depende menos de la moda y más de lo que haces cada día en tu trabajo…'} />
+      <div className="mt-1 flex justify-between text-xs text-muted"><span>Mínimo 20 caracteres.</span><span className="tnum">{text.length} / {MAX}</span></div>
+      <div className="mt-3 flex flex-wrap items-end gap-3">
+        <label className="text-sm text-gray">
+          <span className="block text-white">Tema del blog</span>
+          <select className="input mt-1.5 min-h-10 w-auto py-1.5 text-sm" value={pillar} onChange={(e) => setPillar(e.target.value as BlogPillar | '')}>
+            {PILLAR_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+        </label>
+        <button className="btn btn-accent btn-sm" disabled={!valid || !!busy || !data.ai.configured} onClick={now}>
+          <Icon name="sparkle" size={15} /> {busy === 'brief-now' ? 'Escribiendo… (1-3 min)' : 'Generar y publicar ahora'}
+        </button>
+        <button className="btn btn-ghost btn-sm" disabled={!valid || !!busy} onClick={later}>Programar para la próxima publicación</button>
+      </div>
+
+      {data.queue.length > 0 && (
+        <div className="mt-5 border-t border-line pt-4">
+          <h3 className="label-mono">En cola ({data.queue.length}) · se usan en orden, uno por publicación automática</h3>
+          <ul className="mt-2 divide-y divide-line">
+            {data.queue.map((b, i) => (
+              <li key={b.id} className="flex items-start justify-between gap-3 py-2.5 text-sm">
+                <div className="min-w-0">
+                  <p className="text-xs text-muted">{i + 1}. {b.mode === 'intro' ? 'Introducción' : 'Indicaciones'}{b.pillar ? ` · ${PILLAR_OPTIONS.find((o) => o.value === b.pillar)?.label}` : ''}{b.attempts ? ` · ${b.attempts} intento(s) fallido(s)` : ''}</p>
+                  <p className="line-clamp-2 text-gray">{b.text}</p>
+                </div>
+                <button className="btn btn-quiet btn-sm" disabled={!!busy} onClick={() => run(`q:${b.id}`, async () => { await removeBlogBrief(b.id); await reload(); })} aria-label="Quitar de la cola"><Icon name="trash" size={14} /></button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
   );
 }
