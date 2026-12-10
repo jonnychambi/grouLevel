@@ -52,6 +52,8 @@
  *   POST /api/admin?action=blog-queue-add { text, mode, pillar? }   → encargo para la próxima publicación automática
  *   POST /api/admin?action=blog-queue-remove { id }                 → quita un encargo de la cola
  *   POST /api/admin?action=blog-status { id, status }               → publicado | oculto
+ *   GET  /api/admin?action=blog-post&id=…                           → artículo completo para editar
+ *   POST /api/admin?action=blog-update { id, title, h1, description, intro, pillar, status, sections, faq, tags, links, course_ids } → { post }
  *   GET  /api/admin?action=discovery                                → descubrimiento: configuración, fuentes, instituciones sugeridas
  *   POST /api/admin?action=discovery-settings { frequency?, max_per_source?, auto_publish?, search_institutions?, auto_approve? }
  *   POST /api/admin?action=discovery-run { ids? }                    → busca programas nuevos en las fuentes, los lee y publica los completos
@@ -79,7 +81,7 @@ import { demandReport } from './_lib/demand.js';
 import { listVisits, pagesReport, visitDetail } from './_lib/visits.js';
 import { adminSummary, enqueueLinks, listDrafts, processQueue, publishDrafts, PublishError, setDraftStatus, updateDraft } from './_lib/programImport.js';
 import { runSyllabusBatch, syllabusOverview } from './_lib/syllabusEnrich.js';
-import { blogAdminOverview, enqueueBrief, generatePost, makeBrief, removeBrief, saveBlogSettings, setPostStatus, type BlogSettings } from './_lib/blog.js';
+import { blogAdminOverview, getPostForEdit, updatePost, enqueueBrief, generatePost, makeBrief, removeBrief, saveBlogSettings, setPostStatus, type BlogSettings } from './_lib/blog.js';
 import { addSource, autoPublish, discoveryOverview, runDiscovery, saveDiscoverySettings, searchInstitutions, setSourceStatus, type DiscoverySettings } from './_lib/programDiscovery.js';
 import { applyAllUpdates, applyUpdate, checkOne, discardUpdate, refreshOverview, runRefresh, saveSettings, UpdateNotPendingError, type RefreshSettings } from './_lib/programRefresh.js';
 
@@ -225,6 +227,13 @@ async function handlePost(request: Request): Promise<Response> {
     const body = await readJson<{ id?: string }>(request);
     return json(200, { queue: await removeBrief(String(body?.id ?? '')) });
   }
+  if (act === 'blog-update') {
+    const body = await readJson<Record<string, unknown>>(request);
+    const id = Number(body?.id);
+    if (!Number.isInteger(id)) return json(400, { error: 'bad_request', message: 'Falta el artículo.' });
+    const r = await updatePost(id, body ?? {});
+    return r.ok ? json(200, { post: r.post }) : json(422, { error: 'invalid', message: r.error });
+  }
   if (act === 'blog-status') {
     const body = await readJson<{ id?: number; status?: string }>(request);
     const status = body?.status === 'publicado' || body?.status === 'oculto' ? body.status : null;
@@ -337,6 +346,10 @@ async function handleGet(request: Request): Promise<Response> {
   if (act === 'import') return json(200, await listDrafts());
   if (act === 'discovery') return json(200, await discoveryOverview());
   if (act === 'blog') return json(200, await blogAdminOverview());
+  if (act === 'blog-post') {
+    const post = await getPostForEdit(Number(params.get('id')));
+    return post ? json(200, { post }) : json(404, { error: 'not_found', message: 'El artículo no existe.' });
+  }
   if (act === 'summary') return json(200, await adminSummary());
   if (act === 'demand') {
     const report = await demandReport({ days: Number(params.get('days')) || 30, channel: params.get('channel'), country: params.get('country'), category: params.get('category') });

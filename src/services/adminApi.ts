@@ -324,3 +324,15 @@ export interface VisitStep { at: string; type: string; path: string; label: stri
 export const fetchVisits = (f: { days: number; leads?: boolean; channel?: string }) =>
   call<VisitsReport>(`visits&days=${f.days}${f.leads ? '&leads=1' : ''}${f.channel ? `&channel=${encodeURIComponent(f.channel)}` : ''}`);
 export const fetchVisit = (id: string) => call<{ events: VisitStep[] }>(`visit&id=${encodeURIComponent(id)}`);
+
+/* ---------------------------------------------------- Edición de artículos del blog */
+export interface BlogSectionEdit { h2: string; p: string[]; ul: string[] }
+export interface BlogPostEdit {
+  id: number; slug: string; status: 'publicado' | 'oculto'; pillar: BlogPillar; pillar_label: string; topic_key: string;
+  title: string; h1: string; description: string; intro: string;
+  sections: BlogSectionEdit[]; faq: { q: string; a: string }[]; links: { path: string; label: string }[];
+  tags: string[]; course_ids: string[]; published_at: string; updated_at: string;
+}
+export const fetchBlogPostForEdit = (id: number) => call<{ post: BlogPostEdit }>(`blog-post&id=${id}`);
+export const updateBlogPost = (post: Omit<BlogPostEdit, 'slug' | 'pillar_label' | 'topic_key' | 'published_at' | 'updated_at'>) =>
+  call<{ post: BlogPostEdit }>('blog-update', { method: 'POST', body: JSON.stringify(post) });

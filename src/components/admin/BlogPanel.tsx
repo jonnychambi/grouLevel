@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { fetchBlogAdmin, generateBlogPost, queueBlogBrief, removeBlogBrief, saveBlogSettings, setBlogPostStatus, type BlogAdmin, type BlogPillar } from '../../services/adminApi';
 import { Icon } from '../ui/Icon';
+import type { Course, Institution } from '../../types';
+import { BlogEditor } from './BlogEditor';
 
 const when = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString('es-PE', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
 
 /** Blog: publicación automática cada N días, artículos publicados y generación manual. */
-export function BlogPanel({ onError, onNotice }: { onError: (e: unknown) => void; onNotice: (text: string) => void }) {
+export function BlogPanel({ courses, institutions, onError, onNotice }: { courses: Course[]; institutions: Institution[]; onError: (e: unknown) => void; onNotice: (text: string) => void }) {
+  const [editing, setEditing] = useState<number | null>(null);
   const [data, setData] = useState<BlogAdmin | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const load = useCallback(async () => {
@@ -33,6 +36,14 @@ export function BlogPanel({ onError, onNotice }: { onError: (e: unknown) => void
     await load();
   });
   const s = data?.settings;
+
+  if (editing != null) {
+    return (
+      <BlogEditor id={editing} courses={courses} institutions={institutions} onError={onError}
+        onClose={() => { setEditing(null); void load(); }}
+        onSaved={(p) => onNotice(`Artículo guardado: «${p.title}». Los cambios se verán en /blog/${p.slug} en pocos minutos.`)} />
+    );
+  }
 
   return (
     <div>
@@ -90,6 +101,7 @@ export function BlogPanel({ onError, onNotice }: { onError: (e: unknown) => void
                   <a href={`/blog/${p.slug}`} target="_blank" rel="noreferrer" className="text-white hover:underline">{p.title}</a>
                   <p className="text-xs text-muted">{p.pillar} · {when(p.published_at)} · US$ {p.cost_usd.toFixed(2)}{p.status === 'oculto' ? ' · Oculto' : ''}</p>
                 </div>
+                <button className="btn btn-ghost btn-sm" disabled={!!busy} onClick={() => setEditing(p.id)}><Icon name="tool" size={14} /> Editar</button>
                 <button className="btn btn-quiet btn-sm" disabled={!!busy} onClick={() => run(`s:${p.id}`, async () => { await setBlogPostStatus(p.id, p.status === 'publicado' ? 'oculto' : 'publicado'); await load(); })}>
                   {p.status === 'publicado' ? 'Ocultar' : 'Publicar'}
                 </button>

@@ -336,7 +336,7 @@ export default function AdminPage() {
             onPublished={async () => { await refreshCatalog(); await loadSummary(); }}
           />
         ) : tab === 'blog' ? (
-          <BlogPanel onError={handleError} onNotice={(text) => setNotice({ tone: 'ok', text })} />
+          <BlogPanel courses={catalog.courses} institutions={catalog.institutions} onError={handleError} onNotice={(text) => setNotice({ tone: 'ok', text })} />
         ) : tab === 'actualizaciones' ? (
           <RefreshPanel
             courses={catalog.courses}

@@ -457,3 +457,60 @@ export async function blogAdminOverview(sql: Sql = getSql()) {
 export async function setPostStatus(id: number, status: 'publicado' | 'oculto', sql: Sql = getSql()): Promise<boolean> {
   return (await sql`update blog_posts set status = ${status}, updated_at = now() where id = ${id} returning id`).length > 0;
 }
+
+// ───────────────────────── Edición desde el administrador ─────────────────────────
+
+export interface AdminPost extends BlogPost { id: number; status: 'publicado' | 'oculto'; topic_key: string }
+
+/** Artículo completo (publicado u oculto) para editarlo. */
+export async function getPostForEdit(id: number, sql: Sql = getSql()): Promise<AdminPost | null> {
+  const [r] = await sql`select * from blog_posts where id = ${id}`;
+  return r ? { ...toPost(r), id: Number(r.id), status: r.status as AdminPost['status'], topic_key: String(r.topic_key) } : null;
+}
+
+export interface PostEdit {
+  title?: unknown; h1?: unknown; description?: unknown; intro?: unknown; pillar?: unknown; status?: unknown;
+  sections?: unknown; faq?: unknown; tags?: unknown; links?: unknown; course_ids?: unknown;
+}
+
+const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const text = (v: unknown, max: number) => String(v ?? '').replace(/\r/g, '').replace(/[ \t]+/g, ' ').trim().slice(0, max);
+
+/** Normaliza y valida la edición. El slug no cambia (la URL ya está indexada y enlazada). */
+export function normalizeEdit(e: PostEdit, courseIds: Set<string>): { ok: true; post: Omit<BlogPost, 'slug' | 'pillar_label' | 'published_at' | 'updated_at'> & { status: 'publicado' | 'oculto' } } | { ok: false; error: string } {
+  const sections = arr(e.sections).map((s) => {
+    const o = (s ?? {}) as Rec;
+    return { h2: text(o.h2, 160), p: arr(o.p).map((x) => text(x, 2000)).filter(Boolean).slice(0, 8), ul: arr(o.ul).map((x) => text(x, 400)).filter(Boolean).slice(0, 12) };
+  }).filter((s) => s.h2 && (s.p.length || s.ul.length)).slice(0, 15);
+  const faq = arr(e.faq).map((f) => ({ q: text((f as Rec)?.q, 250), a: text((f as Rec)?.a, 1000) })).filter((f) => f.q && f.a).slice(0, 10);
+  const links = arr(e.links).map((l) => ({ path: text((l as Rec)?.path, 200), label: text((l as Rec)?.label, 120) }))
+    .filter((l) => /^\/(?!\/)[\w\-/.~%]*$/.test(l.path) && l.label).slice(0, 10);
+  const post = {
+    title: text(e.title, 70), h1: text(e.h1, 160), description: text(e.description, 170), intro: text(e.intro, 2000),
+    pillar: ((Object.keys(PILLARS) as Pillar[]).includes(e.pillar as Pillar) ? e.pillar : 'decisiones') as Pillar,
+    status: (e.status === 'oculto' ? 'oculto' : 'publicado') as 'publicado' | 'oculto',
+    sections, faq, links,
+    tags: [...new Set(arr(e.tags).map((t) => text(t, 40).toLowerCase()).filter(Boolean))].slice(0, 8),
+    course_ids: [...new Set(arr(e.course_ids).map(String).filter((id) => courseIds.has(id)))].slice(0, 12)
+  };
+  if (!post.title) return { ok: false, error: 'Falta el título SEO.' };
+  if (!post.h1) post.h1 = post.title;
+  if (!post.description) return { ok: false, error: 'Falta la descripción.' };
+  if (!post.intro) return { ok: false, error: 'Falta la introducción.' };
+  if (!post.sections.length) return { ok: false, error: 'El artículo necesita al menos una sección con título y texto.' };
+  return { ok: true, post };
+}
+
+export async function updatePost(id: number, e: PostEdit, sql: Sql = getSql()): Promise<{ ok: true; post: AdminPost } | { ok: false; error: string }> {
+  const current = await getCurrentCatalog(sql);
+  const ids = new Set((current?.data.courses ?? []).map((c) => String(c.id)));
+  const v = normalizeEdit(e, ids);
+  if (!v.ok) return v;
+  const p = v.post;
+  const rows = await sql`update blog_posts set title = ${p.title}, h1 = ${p.h1}, description = ${p.description}, intro = ${p.intro}, pillar = ${p.pillar},
+      status = ${p.status}, sections = ${sql.json(p.sections as never)}, faq = ${sql.json(p.faq as never)}, links = ${sql.json(p.links as never)},
+      tags = ${p.tags}, course_ids = ${p.course_ids}, updated_at = now()
+    where id = ${id} returning id`;
+  if (!rows.length) return { ok: false, error: 'El artículo no existe.' };
+  return { ok: true, post: (await getPostForEdit(id, sql))! };
+}
